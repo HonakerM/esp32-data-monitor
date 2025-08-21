@@ -1,6 +1,8 @@
 #[path = "./lib/mod.rs"]
 pub mod lib;
 
+use std::{io::Write, net::TcpStream, thread, time::Duration};
+
 use esp_idf_svc::hal::{modem::Modem, prelude::Peripherals};
 
 fn main() {
@@ -13,7 +15,7 @@ fn main() {
 
     log::info!("Hello, world!");
 
-    let mut config = lib::config::get_config();
+    let config = lib::config::get_config();
 
     let modem = {
         let peripherals = Peripherals::take().expect("Failed to take peripherals");
@@ -21,11 +23,17 @@ fn main() {
     };
 
     // try to initialize the WiFi
-    let wifi = lib::wifi::wifi(
+    let _wifi = lib::wifi::wifi(
         &config.wifi,
         modem,
         esp_idf_svc::eventloop::EspSystemEventLoop::take()
             .expect("Failed to take system event loop"),
     )
     .expect("Failed to initialize WiFi");
+
+    let http_server = lib::http::run_http_server().expect("Failed to run HTTP server");
+
+    loop {
+        thread::sleep(Duration::from_millis(1000));
+    }
 }
