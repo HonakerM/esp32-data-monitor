@@ -1,5 +1,7 @@
 #[path = "./lib/mod.rs"]
-mod lib;
+pub mod lib;
+
+use esp_idf_svc::hal::{modem::Modem, prelude::Peripherals};
 
 fn main() {
     // It is necessary to call this function once. Otherwise some patches to the runtime
@@ -12,13 +14,18 @@ fn main() {
     log::info!("Hello, world!");
 
     let mut config = lib::config::get_config();
-    log::info!("Using WiFi Config: {:?}", config.wifi);
+
+    let modem = {
+        let peripherals = Peripherals::take().expect("Failed to take peripherals");
+        peripherals.modem
+    };
 
     // try to initialize the WiFi
-    // lib::wifi::wifi(
-    //     "your_ssid",
-    //     "your_password",
-    //     esp_idf_svc::hal::peripheral::Peripheral::take().expect("Failed to take peripheral"),
-    //     esp_idf_svc::eventloop::EspSystemEventLoop::take().expect("Failed to take system event loop"),
-    // )
+    let wifi = lib::wifi::wifi(
+        &config.wifi,
+        modem,
+        esp_idf_svc::eventloop::EspSystemEventLoop::take()
+            .expect("Failed to take system event loop"),
+    )
+    .expect("Failed to initialize WiFi");
 }

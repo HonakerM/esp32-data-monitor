@@ -5,12 +5,11 @@ use esp_idf_svc::{
     wifi::{AuthMethod, BlockingWifi, ClientConfiguration, Configuration, EspWifi},
 };
 use log::info;
-use serde::Deserialize;
 
-#[derive(Debug, Deserialize, Clone)]
-pub struct WifiConfig {
-    pub ssid: String,
-    pub password: String,
+#[derive(Debug, Clone)]
+pub struct WifiConfig<'a> {
+    pub ssid: &'a str,
+    pub password: &'a str,
 }
 
 pub fn wifi(
@@ -40,7 +39,7 @@ pub fn wifi(
 
     let ap_infos = wifi.scan()?;
 
-    let ours = ap_infos.into_iter().find(|a| a.ssid == cfg.ssid.as_str());
+    let ours = ap_infos.into_iter().find(|a| a.ssid == cfg.ssid);
 
     let channel = if let Some(ours) = ours {
         info!(
@@ -59,12 +58,10 @@ pub fn wifi(
     wifi.set_configuration(&Configuration::Client(ClientConfiguration {
         ssid: cfg
             .ssid
-            .as_str()
             .try_into()
             .expect("Could not parse the given SSID into WiFi config"),
         password: cfg
             .password
-            .as_str()
             .try_into()
             .expect("Could not parse the given password into WiFi config"),
         channel,
