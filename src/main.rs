@@ -1,39 +1,47 @@
-#[path = "./lib/mod.rs"]
-pub mod lib;
-
-use std::{io::Write, net::TcpStream, thread, time::Duration};
-
-use esp_idf_svc::hal::{modem::Modem, prelude::Peripherals};
+use esp_idf_hal::prelude::*;
+use esp_idf_hal::gpio::*;
+use esp_idf_hal::delay::Delay;
+use esp_idf_sys as _;
+use dht11::Dht11;
+use std::thread;
+use std::time::Duration;
+use log::info;
 
 fn main() {
-    // It is necessary to call this function once. Otherwise some patches to the runtime
-    // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
-    esp_idf_svc::sys::link_patches();
+    // patch runtime
+    esp_idf_sys::link_patches();
 
-    // Bind the log crate to the ESP Logging facilities
+    // Initialize the logger
     esp_idf_svc::log::EspLogger::initialize_default();
 
-    log::info!("Hello, world!");
+    info!("Starting ESP32 DHT11 Monitor...");
 
-    let config = lib::config::get_config();
+    // Access peripherals
+    let peripherals = Peripherals::take().unwrap();
 
-    let modem = {
-        let peripherals = Peripherals::take().expect("Failed to take peripherals");
-        peripherals.modem
-    };
+    // Configure GPIO4 as input/output open-drain for DHT11
+    let pin = PinDriver::input_output(peripherals.pins.gpio4.downgrade()).unwrap();
 
-    // try to initialize the WiFi
-    let _wifi = lib::wifi::wifi(
-        &config.wifi,
-        modem,
-        esp_idf_svc::eventloop::EspSystemEventLoop::take()
-            .expect("Failed to take system event loop"),
-    )
-    .expect("Failed to initialize WiFi");
+    // Create a delay instance
+    let mut delay = Delay::new(50);
 
-    let http_server = lib::http::run_http_server().expect("Failed to run HTTP server");
+    // Initialize the DHT11 sensor
+    let mut dht = Dht11::new(pin);
 
     loop {
-        thread::sleep(Duration::from_millis(1000));
+        match dht.perform_measurement(&mut delay) {
+            Ok(reading) => {
+                info!(
+                    "Temperature: {}°C, Humidity: {}%",
+                    reading.temperature, reading.humidity
+                );
+            }
+            Err(e) => {
+                info!("Failed to read DHT11: {:?}", e);
+            }
+        }
+
+        // Wait 2 seconds before the next reading
+        thread::sleep(Duration::from_secs(2));
     }
 }
